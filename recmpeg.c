@@ -35,7 +35,7 @@
 #endif
 
 #define DEFAULT_BUFFER_SIZE 1024*1024
-#define CHUNK_SIZE 1024
+#define CHUNK_SIZE 2048
 
 #ifdef USE_UDP
 
@@ -160,6 +160,7 @@ int parse(int argc, char *argv[],
     {"buffer",1,0,'B'},  /* buffer size: in bytes, K for kilo, M for mega */
     {"alpha",1,0,'a'},   /* shape quality: percentage of shape accuracy */
     {"search",1,0,'s'},  /* search range: motion estimation range */
+    {"slices",1,0,'S'},  /* slices: number of slices per frame */
     {"fps",1,0,'f'},     /* framerate: fractional number of frames/sec */
     {"refresh",1,0,'r'}, /* refresh: number of frames before a new sequence */
     {"options",1,0,'o'}, /* options: intra_only, lossless_shape */
@@ -170,7 +171,7 @@ int parse(int argc, char *argv[],
     {0,0,0,0}
   };
 #endif
-  const char * shortopts = "n:p:c:q:b:B:a:s:f:r:o:P:M:vh";
+  const char * shortopts = "n:p:c:q:b:B:a:s:S:f:r:o:P:M:vh";
 
 #ifdef _GNU_SOURCE
   while((c = getopt_long(argc,argv,shortopts,longopts,&index)) != -1)
@@ -248,6 +249,11 @@ int parse(int argc, char *argv[],
 	p->search_range = atoi(optarg);
       break;
 
+      /* slices: number of slices per frame */
+      case 'S':
+	p->slices_per_frame = atoi(optarg);
+      break;
+
       /* framerate: fractional number of frames/sec */
       case 'f':
 	p->frame_rate_num = atoi(optarg);
@@ -287,6 +293,8 @@ int parse(int argc, char *argv[],
 	fame_object_t *object;
 	
 	object = NULL;
+	if(!strcmp(optarg, "stats") || !strcmp(optarg, "STATS"))
+	  object = fame_get_object(fc, "profile/stats");
 	if(!strcmp(optarg, "mpeg1") || !strcmp(optarg, "MPEG1"))
 	  object = fame_get_object(fc, "profile/mpeg1");
 	if(!strcmp(optarg, "mpeg4") || !strcmp(optarg, "MPEG4"))
@@ -403,6 +411,9 @@ void usage(char const *name)
 	  "-s --search",
 	  "search range: motion estimation range");
   fprintf(stderr, "\t%s\t%s\n",
+	  "-S --slices",
+	  "slices: number of slices per frame");
+  fprintf(stderr, "\t%s\t%s\n",
 	  "-f --fps",
 	  "framerate: fractional number of frames/sec");
   fprintf(stderr, "\t%s\t%s\n",
@@ -459,8 +470,6 @@ int main(int argc, char *argv[])
   if(parse(argc, argv, fc, &fp, &number, &size, &ofile, &ifile, &sfile))
     usage(argv[0]);
 
-  fp.slices_per_frame = 1;
-
   yuv.y = (unsigned char *) malloc(fp.width*fp.height*12/8);
   yuv.u = yuv.y + fp.width*fp.height;
   yuv.v = yuv.u + fp.width*fp.height/4;
@@ -484,8 +493,9 @@ int main(int argc, char *argv[])
       fame_start_frame(fc, &yuv, NULL);
 
     /* TODO: would buffered output help? */
-    while(length = fame_encode_slice(fc))
+    while(length = fame_encode_slice(fc)) {
       split_write(ofile, buffer, length);
+    }
 
     fame_end_frame(fc, NULL);
 
