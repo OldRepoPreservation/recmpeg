@@ -22,9 +22,12 @@
  */
 #include <stdio.h>
 #include <unistd.h>
-#include <getopt.h>
 #include <string.h>
 #include <fame.h>
+
+#ifdef _GNU_SOURCE
+#include <getopt.h>
+#endif
 
 #define DEFAULT_BUFFER_SIZE 1024*1024
 
@@ -38,9 +41,10 @@ int parse(int argc, char *argv[],
 	  FILE **ifile,
 	  FILE **sfile)
 {
-  int index;
+  int index = -1;
   int c;
   /* options */
+#ifdef _GNU_SOURCE
   const struct option longopts[]={
     {"picture",1,0,'p'}, /* picture size: widthxheight or CIF,SIF,QCIF */
     {"coding",1,0,'c'},  /* coding sequence: for example "IBBPBBPBB"   */
@@ -59,9 +63,14 @@ int parse(int argc, char *argv[],
     {"help",0,0,'h'},    /* help: display help message */
     {0,0,0,0}
   };
+#endif
   const char * shortopts = "p:c:q:b:a:s:f:r:o:E:X:S:M:vh";
 
+#ifdef _GNU_SOURCE
   while((c = getopt_long(argc,argv,shortopts,longopts,&index)) != -1)
+#else
+  while((c = getopt(argc,argv,shortopts)) != -1)
+#endif
   {
     switch(c) 
     {
