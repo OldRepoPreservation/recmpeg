@@ -541,7 +541,7 @@ fi
 #
 MAJOR_VERSION=1
 MINOR_VERSION=0
-MICRO_VERSION=1
+MICRO_VERSION=2
 INTERFACE_AGE=0
 BINARY_AGE=0
 VERSION=$MAJOR_VERSION.$MINOR_VERSION.$MICRO_VERSION
@@ -1308,7 +1308,7 @@ else
   echo "$ac_t""no" 1>&6
 fi
 
-  min_libfame_version=0.8.6
+  min_libfame_version=0.8.7
   echo $ac_n "checking for libfame - version >= $min_libfame_version""... $ac_c" 1>&6
 echo "configure:1314: checking for libfame - version >= $min_libfame_version" >&5
   no_libfame=""

@@ -137,6 +137,7 @@ int split_write(int fd, unsigned char *buffer, unsigned int size)
  * parse command line
  */
 int parse(int argc, char *argv[],
+	  fame_context_t *fc,
 	  fame_parameters_t *p,
 	  int *buffer_size,
 	  int *ofile,
@@ -240,9 +241,21 @@ int parse(int argc, char *argv[],
 	p->frames_per_sequence = atoi(optarg);
       break;
 
-      /* profile name: name of the profile to use */
+      /* profile name: name of the default profile to use */
       case 'P':
-	p->profile = optarg;
+      {
+	fame_object_t *object;
+	
+	if(!strcmp(optarg, "mpeg1") || !strcmp(optarg, "MPEG1"))
+	  object = fame_get_object(fc, "profile/mpeg1");
+	if(!strcmp(optarg, "mpeg4") || !strcmp(optarg, "MPEG4"))
+	  object = fame_get_object(fc, "profile/mpeg4");
+	if(!strcmp(optarg, "mpeg4_simple") || !strcmp(optarg, "MPEG4_SIMPLE")) 
+	  object = fame_get_object(fc, "profile/mpeg4/simple");
+	if(!strcmp(optarg, "mpeg4_shape") || !strcmp(optarg, "MPEG4_SHAPE")) 
+	  object = fame_get_object(fc, "profile/mpeg4/shape");
+	if(object) fame_register(fc, "profile", object);
+      }
       break;
 
       /* verbose: when set, print messages */
@@ -370,6 +383,8 @@ int main(int argc, char *argv[])
   int ifile, ofile, sfile;
   int frame = 0;
 
+  fc = fame_open();
+
   /* default to CIF */
   fp.width = 352;
   fp.height = 288;
@@ -386,7 +401,7 @@ int main(int argc, char *argv[])
   fp.verbose = 0;
 
   /* parse command line */
-  if(parse(argc, argv, &fp, &size, &ofile, &ifile, &sfile))
+  if(parse(argc, argv, fc, &fp, &size, &ofile, &ifile, &sfile))
     usage(argv[0]);
 
   yuv.y = (unsigned char *) malloc(fp.width*fp.height*12/8);
@@ -395,7 +410,7 @@ int main(int argc, char *argv[])
   shape = (unsigned char *) malloc(fp.width*fp.height);
   buffer = (unsigned char *) malloc(size);
 
-  fc = fame_open(&fp, buffer, size);
+  fame_init(fc, &fp, buffer, size);
 
   do {
     if(read(ifile, yuv.y, fp.width*fp.height) <= 0) break;
