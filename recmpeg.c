@@ -425,6 +425,7 @@ int main(int argc, char *argv[])
   int width, height;
   int length, size;
   int ifile, ofile, sfile;
+  FILE *bifile, *bsfile;
   int frame = 0;
 
   fc = fame_open();
@@ -456,16 +457,21 @@ int main(int argc, char *argv[])
 
   fame_init(fc, &fp, buffer, size);
 
+  /* buffered input (thx Eric Maffre) */
+  bifile = fdopen(ifile, "r");
+  if(sfile)
+    bsfile = fdopen(sfile, "r");
   do {
-    if(read(ifile, yuv.y, fp.width*fp.height) <= 0) break;
-    if(read(ifile, yuv.u, fp.width*fp.height/4) <= 0) break;
-    if(read(ifile, yuv.v, fp.width*fp.height/4) <= 0) break;
+    if(fread(yuv.y, fp.width*fp.height, 1, bifile) <= 0) break;
+    if(fread(yuv.u, fp.width*fp.height/4, 1, bifile) <= 0) break;
+    if(fread(yuv.v, fp.width*fp.height/4, 1, bifile) <= 0) break;
     if(sfile) {
-      if(read(sfile, shape, fp.width*fp.height) <= 0) break;
+      if(fread(shape, fp.width*fp.height, 1, bsfile) <= 0) break;
       length = fame_encode_frame(fc, &yuv, shape);
     } else
       length = fame_encode_frame(fc, &yuv, NULL);
 
+    /* TODO: would buffered output help? */
     split_write(ofile, buffer, length);
     frame++;
 
@@ -476,6 +482,10 @@ int main(int argc, char *argv[])
 
   free(yuv.y);
   free(buffer);
+
+  fclose(bifile);
+  if(sfile)
+    fclose(bsfile);
   
   if(ifile != 0) close(ifile);
   if(ofile != 1) close(ofile);
