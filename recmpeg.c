@@ -153,14 +153,35 @@ int parse(int argc, char *argv[],
   }
 
   /* output file */
-  if(argc >= optind+1) *ofile = fopen(argv[optind+0], "wb");
+  if(argc >= optind+1) {
+    *ofile = fopen(argv[optind+0], "wb");
+    if(*ofile == NULL) {
+      char error[256];
+      sprintf(error, "Error opening %s for writing", argv[optind+0]);
+      perror(error);
+      exit(1);
+    }
+  }
 
   /* input file */
-  if(argc >= optind+2) *ifile = fopen(argv[optind+1], "rb");
-
+  if(argc >= optind+2) {
+    *ifile = fopen(argv[optind+1], "rb");
+    if(*ifile == NULL) {
+      char error[256];
+      sprintf(error, "Error opening %s for reading", argv[optind+1]);
+      perror(error);
+      exit(1);
+    }
+  }
   /* shape file */
   if(argc >= optind+3) {
     *sfile = fopen(argv[optind+2], "rb");
+    if(*sfile == NULL) {
+      char error[256];
+      sprintf(error, "Error opening %s for reading", argv[optind+2]);
+      perror(error);
+      exit(1);
+    }
   }
 
   return(0);
