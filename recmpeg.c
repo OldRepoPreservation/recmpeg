@@ -470,6 +470,9 @@ int main(int argc, char *argv[])
   if(parse(argc, argv, fc, &fp, &number, &size, &ofile, &ifile, &sfile))
     usage(argv[0]);
 
+  yuv.w = fp.width;
+  yuv.h = fp.height;
+  yuv.p = fp.width;
   yuv.y = (unsigned char *) malloc(fp.width*fp.height*12/8);
   yuv.u = yuv.y + fp.width*fp.height;
   yuv.v = yuv.u + fp.width*fp.height/4;
@@ -494,7 +497,9 @@ int main(int argc, char *argv[])
 
     /* TODO: would buffered output help? */
     while(length = fame_encode_slice(fc)) {
-      split_write(ofile, buffer, length);
+      // TEMP
+      //      printf("%d\n", length*8);
+	split_write(ofile, buffer, length);
     }
 
     fame_end_frame(fc, NULL);
