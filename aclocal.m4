@@ -132,7 +132,7 @@ AC_ARG_ENABLE(libfametest, [  --disable-libfametest       Do not try to compile 
   fi
 
   AC_PATH_PROG(LIBFAME_CONFIG, libfame-config, no)
-  min_libfame_version=ifelse([$1], , 0.8.8, $1)
+  min_libfame_version=ifelse([$1], , 0.8.9, $1)
   AC_MSG_CHECKING(for libfame - version >= $min_libfame_version)
   no_libfame=""
   if test "$LIBFAME_CONFIG" = "no" ; then
@@ -253,7 +253,7 @@ main ()
           CFLAGS="$CFLAGS $LIBFAME_CFLAGS"
           LIBS="$LIBS $LIBFAME_LIBS"
           AC_TRY_LINK([
-#include <libfame.h>
+#include <fame.h>
 #include <stdio.h>
 ],      [ return ((libfame_major_version) || (libfame_minor_version) || (libfame_micro_version)); ],
         [ echo "*** The test program compiled, but did not run. This usually means"

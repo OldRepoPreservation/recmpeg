@@ -152,19 +152,21 @@ int parse(int argc, char *argv[],
     {"picture",1,0,'p'}, /* picture size: widthxheight or CIF,SIF,QCIF */
     {"coding",1,0,'c'},  /* coding sequence: for example "IBBPBBPBB"   */
     {"quality",1,0,'q'}, /* quality: percentage of video quality */
-    {"buffer",1,0,'b'},  /* buffer size: in bytes, K for kilo, M for mega */
+    {"bitrate",1,0,'b'}, /* bitrate: in bits/s, K for kilo, M for mega */
+    {"buffer",1,0,'B'},  /* buffer size: in bytes, K for kilo, M for mega */
     {"alpha",1,0,'a'},   /* shape quality: percentage of shape accuracy */
     {"search",1,0,'s'},  /* search range: motion estimation range */
     {"fps",1,0,'f'},     /* framerate: fractional number of frames/sec */
     {"refresh",1,0,'r'}, /* refresh: number of frames before a new sequence */
     {"options",1,0,'o'}, /* options: intra_only, lossless_shape */
-    {"profile",1,0,'P'}, /* profile name: name of the profile to use */
+    {"profile",1,0,'P'}, /* profile: name of the profile to use */
+    {"motion",1,0,'M'},  /* motion: motion estimation algorithm */
     {"verbose",0,0,'v'}, /* verbose: when set, print messages */
     {"help",0,0,'h'},    /* help: display help message */
     {0,0,0,0}
   };
 #endif
-  const char * shortopts = "p:c:q:b:a:s:f:r:o:P:vh";
+  const char * shortopts = "p:c:q:b:B:a:s:f:r:o:P:M:vh";
 
 #ifdef _GNU_SOURCE
   while((c = getopt_long(argc,argv,shortopts,longopts,&index)) != -1)
@@ -206,8 +208,19 @@ int parse(int argc, char *argv[],
 	p->quality = atoi(optarg);
       break;
 
-      /* buffer size: in bytes, K for kilo, M for mega */
+      /* bitrate: in bits/s, K for kilo, M for mega */
       case 'b':
+	p->bitrate = atoi(optarg);
+	if(optarg[strlen(optarg)-1] == 'K' ||
+	   optarg[strlen(optarg)-1] == 'k')
+	  p->bitrate *= 1024;
+	if(optarg[strlen(optarg)-1] == 'M' ||
+	   optarg[strlen(optarg)-1] == 'm')
+	  p->bitrate *= 1024*1024;
+      break;
+
+      /* buffer size: in bytes, K for kilo, M for mega */
+      case 'B':
 	*buffer_size = atoi(optarg);
 	if(optarg[strlen(optarg)-1] == 'K' ||
 	   optarg[strlen(optarg)-1] == 'k')
@@ -241,11 +254,31 @@ int parse(int argc, char *argv[],
 	p->frames_per_sequence = atoi(optarg);
       break;
 
-      /* profile name: name of the default profile to use */
+      /* motion: motion estimation algorithm */
+      case 'M':
+      {
+	fame_object_t *object;
+	
+	object = NULL;
+	if(!strcmp(optarg, "none") || !strcmp(optarg, "NONE"))
+	  object = fame_get_object(fc, "motion/none");
+	if(!strcmp(optarg, "pmvfast") || !strcmp(optarg, "PMVFAST"))
+	  object = fame_get_object(fc, "motion/pmvfast");
+	if(!strcmp(optarg, "fourstep") || !strcmp(optarg, "FOURSTEP")) 
+	  object = fame_get_object(fc, "motion/fourstep");
+	if(object)
+	  fame_register(fc, "motion", object);
+	else 
+	  fprintf(stderr, "unknown motion estimation algorithm %s\n", optarg);
+      }
+      break;
+
+      /* profile: name of the default profile to use */
       case 'P':
       {
 	fame_object_t *object;
 	
+	object = NULL;
 	if(!strcmp(optarg, "mpeg1") || !strcmp(optarg, "MPEG1"))
 	  object = fame_get_object(fc, "profile/mpeg1");
 	if(!strcmp(optarg, "mpeg4") || !strcmp(optarg, "MPEG4"))
@@ -254,7 +287,10 @@ int parse(int argc, char *argv[],
 	  object = fame_get_object(fc, "profile/mpeg4/simple");
 	if(!strcmp(optarg, "mpeg4_shape") || !strcmp(optarg, "MPEG4_SHAPE")) 
 	  object = fame_get_object(fc, "profile/mpeg4/shape");
-	if(object) fame_register(fc, "profile", object);
+	if(object)
+	  fame_register(fc, "profile", object);
+	else
+	  fprintf(stderr, "unknown profile %s\n", optarg);
       }
       break;
 
@@ -344,7 +380,10 @@ void usage(char const *name)
 	  "-q --quality",
 	  "quality: percentage of video quality");
   fprintf(stderr, "\t%s\t%s\n",
-          "-b --buffer",
+          "-b --bitrate",
+	  "bitrate: in bits/s, K for kilo, M for mega");
+  fprintf(stderr, "\t%s\t%s\n",
+          "-B --buffer",
 	  "buffer size: in bytes, K for kilo, M for mega");
   fprintf(stderr, "\t%s\t%s\n",
           "-a --alpha",
@@ -361,6 +400,9 @@ void usage(char const *name)
   fprintf(stderr, "\t%s\t%s\n",
 	  "-P --profile",
 	  "profile: name of the profile to use");
+  fprintf(stderr, "\t%s\t%s\n",
+	  "-M --motion",
+	  "motion: motion estimation algorithm");
   fprintf(stderr, "\t%s\t%s\n",
 	  "-v --verbose",
 	  "verbose: when set, print messages");
