@@ -1,0 +1,29 @@
+recmpeg version 1.0.0
+
+DESCRIPTION
+===========
+
+	recmpeg is a simple video encoder based on libFAME, the fast assembly mpeg encoding library. recmpeg supports encoding of MPEG-1, MPEG-4 rectangular and MPEG-4 arbitrary shaped video.
+	This is the first public release of this utility.
+
+HOMEPAGE
+========
+
+	recmpeg home page can be found along with libFAME home page at
+		http://fame.sourceforge.net
+
+	Check for latest news, updates and FAQ.
+
+MAINTAINER
+==========
+	
+	Vivien Chappelier <vivien.chappelier@enst-bretagne.fr>
+
+INSTALLATION
+============
+	
+	See file "INSTALL" for installation and setup information.
+
+USAGE
+=====
+	See man page for details.

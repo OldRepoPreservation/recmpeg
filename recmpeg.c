@@ -46,23 +46,20 @@ int parse(int argc, char *argv[],
   const struct option longopts[]={
     {"picture",1,0,'p'}, /* picture size: widthxheight or CIF,SIF,QCIF */
     {"coding",1,0,'c'},  /* coding sequence: for example "IBBPBBPBB"   */
-    {"quality",1,0,'q'}, /* quality factor: 1 (best) to 31 (worst) */
+    {"quality",1,0,'q'}, /* quality: percentage of video quality */
     {"buffer",1,0,'b'},  /* buffer size: in bytes, K for kilo, M for mega */
-    {"alpha",1,0,'a'},   /* alpha threshold: shape quality 0(best)-255(worst)*/
+    {"alpha",1,0,'a'},   /* shape quality: percentage of shape accuracy */
     {"search",1,0,'s'},  /* search range: motion estimation range */
     {"fps",1,0,'f'},     /* framerate: floating point number of frames/sec */
     {"refresh",1,0,'r'}, /* refresh: number of frames before a new sequence */
     {"options",1,0,'o'}, /* options: intra_only, lossless_shape */
-    {"encoder",1,0,'E'}, /* encoder name: name of the encoder object */
-    {"syntax",1,0,'X'},  /* syntax name: name of the bitstream syntax object */
-    {"shape",1,0,'S'},   /* shape name: name of the shape coder object */
-    {"motion",1,0,'M'},  /* motion name: name of the motion estimation object*/
+    {"profile",1,0,'P'}, /* profile name: name of the profile to use */
     {"verbose",0,0,'v'}, /* verbose: when set, print messages */
     {"help",0,0,'h'},    /* help: display help message */
     {0,0,0,0}
   };
 #endif
-  const char * shortopts = "p:c:q:b:a:s:f:r:o:E:X:S:M:vh";
+  const char * shortopts = "p:c:q:b:a:s:f:r:o:P:vh";
 
 #ifdef _GNU_SOURCE
   while((c = getopt_long(argc,argv,shortopts,longopts,&index)) != -1)
@@ -86,10 +83,6 @@ int parse(int argc, char *argv[],
 	  p->width = 176;
 	  p->height = 144;
 	} else 
-	if(!strcmp("QSIF", optarg)) {
-	  p->width = 176;
-	  p->height = 120;
-	} else
 	if(strchr(optarg, 'x')) {
 	  p->width = atoi(optarg);
 	  p->height = atoi(strchr(optarg, 'x')+1);
@@ -100,15 +93,12 @@ int parse(int argc, char *argv[],
 
       /* coding sequence: for example "IBBPBBPBB"   */
       case 'c':
-	if(strspn(optarg,"I")==strlen(optarg))
-	  p->flags|=FAME_INTRA_ONLY;
 	p->coding = optarg;
-
       break;
 
-      /* quality factor: 1 (best) to 31 (worst) */
+      /* quality percentage */
       case 'q':
-	p->quant_scale = atoi(optarg);
+	p->quality = atoi(optarg);
       break;
 
       /* buffer size: in bytes, K for kilo, M for mega */
@@ -122,9 +112,9 @@ int parse(int argc, char *argv[],
 	  *buffer_size *= 1024*1024;
       break;
 
-      /* alpha threshold: shape quality 0(best)-255(worst)*/
+      /* shape quality percentage */
       case 'a':
-	p->alpha_threshold = atoi(optarg);
+	p->shape_quality = atoi(optarg);
       break;
 
       /* search range: motion estimation range */
@@ -134,20 +124,7 @@ int parse(int argc, char *argv[],
 
       /* framerate: floating point number of frames/sec */
       case 'f':
-      {
-	float f = atof(optarg);
-
-	if(f <  23) return(index);
-	if(f <  24) p->frame_rate = FPS_23_976;
-	if(f == 24) p->frame_rate = FPS_24;
-	if(f == 25) p->frame_rate = FPS_25;
-	if(f <  30) p->frame_rate = FPS_29_97;
-	if(f == 30) p->frame_rate = FPS_30;
-	if(f == 50) p->frame_rate = FPS_50;
-	if(f <  60) p->frame_rate = FPS_59_94;
-	if(f == 60) p->frame_rate = FPS_60;
-	if(f > 60) return(index);
-      }
+	p->frame_rate = atof(optarg);
       break;
 
       /* refresh: number of frames before a new sequence */
@@ -155,47 +132,9 @@ int parse(int argc, char *argv[],
 	p->frames_per_sequence = atoi(optarg);
       break;
 
-      /* options: intra_only, lossless_shape */
-      case 'o':
-      {
-	char *next, *str;
-
-	str = optarg;
-	do {
-	  next = strchr(optarg, ',');
-	  if(next) *next = 0;
-
-	  if(!strcmp(str, "intra_only")) {
-	    p->flags |= FAME_INTRA_ONLY;
-	  }
-
-	  if(!strcmp(str, "lossless_shape")) {
-	    p->flags |= FAME_LOSSLESS_SHAPE;
-	  }
-
-	  str = next + 1;
-	} while(next);
-      }
-      break;
-
-      /* encoder name: name of the encoder object */
-      case 'E':
-	p->encoder = optarg;
-      break;
-
-      /* syntax name: name of the bitstream syntax object */
-      case 'X':
-	p->syntax = optarg;
-      break;
-
-      /* shape name: name of the shape coder object */
-      case 'S':
-	p->shape = optarg;
-      break;
-
-      /* motion name: name of the motion estimation object*/
-      case 'M':
-	p->motion = optarg;
+      /* profile name: name of the profile to use */
+      case 'P':
+	p->profile = optarg;
       break;
 
       /* verbose: when set, print messages */
@@ -222,7 +161,6 @@ int parse(int argc, char *argv[],
   /* shape file */
   if(argc >= optind+3) {
     *sfile = fopen(argv[optind+2], "rb");
-    p->flags |= FAME_ARBITRARY_SHAPE;
   }
 
   return(0);
@@ -240,13 +178,13 @@ void usage(char const *name)
 	  "coding sequence: for example \"IBBPBBPBB\"");
   fprintf(stderr, "\t%s\t%s\n",
 	  "-q --quality",
-	  "quality factor: 1 (best) to 31 (worst)");
+	  "quality: percentage of video quality");
   fprintf(stderr, "\t%s\t%s\n",
           "-b --buffer",
 	  "buffer size: in bytes, K for kilo, M for mega");
   fprintf(stderr, "\t%s\t%s\n",
           "-a --alpha",
-	  "alpha threshold: shape quality 0(best)-255(worst)");
+	  "shape quality: percentage of shape accuracy");
   fprintf(stderr, "\t%s\t%s\n",
 	  "-s --search",
 	  "search range: motion estimation range");
@@ -254,23 +192,11 @@ void usage(char const *name)
 	  "-f --fps",
 	  "framerate: floating point number of frames/sec");
   fprintf(stderr, "\t%s\t%s\n",
-	  "-r --refresh\n",
+	  "-r --refresh",
 	  "number of frames before a new sequence");
   fprintf(stderr, "\t%s\t%s\n",
-	  "-o --options",
-	  "options: intra_only, lossless_shape");
-  fprintf(stderr, "\t%s\t%s\n",
-	  "-E --encoder",
-	  "encoder name: name of the encoder object");
-  fprintf(stderr, "\t%s\t%s\n",
-	  "-X --syntax",
-	  "syntax name: name of the bitstream syntax object");
-  fprintf(stderr, "\t%s\t%s\n",
-          "-S --shape",
-	  "shape name: name of the shape coder object");
-  fprintf(stderr, "\t%s\t%s\n",
-          "-M --motion",
-	  "motion name: name of the motion estimation object");
+	  "-P --profile",
+	  "profile: name of the profile to use");
   fprintf(stderr, "\t%s\t%s\n",
 	  "-v --verbose",
 	  "verbose: when set, print messages");

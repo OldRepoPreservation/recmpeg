@@ -54,6 +54,9 @@ case "$target" in
         ;;
 esac
 
+dnl See if we have the getopt_long function
+AC_CHECK_LIB(c, getopt_long, CFLAGS="$CFLAGS -D_GNU_SOURCE")
+
 AM_PATH_LIBFAME
 CFLAGS="$CFLAGS $LIBFAME_CFLAGS"
 LIBS="$LIBS $LIBFAME_LIBS"
@@ -62,4 +65,5 @@ dnl Finally create all the generated files
 
 AC_OUTPUT([
 Makefile
+recmpeg.spec
 ])

@@ -1,0 +1,67 @@
+# Note that this is NOT a relocatable package
+%define ver      @VERSION@
+%define rel      1
+%define prefix   /usr
+
+Summary:   Small video encoding utility
+Name:      recmpeg
+Version:   %ver
+Release:   %rel
+Copyright: GPL
+Group:     System Environment/Utilities
+Source0:   @PACKAGE@-%{PACKAGE_VERSION}.tar.gz
+URL:       http://fame.sourceforge.net
+BuildRoot: /tmp/@PACKAGE@-%{PACKAGE_VERSION}-root
+Packager:  Vivien Chappelier <vivien.chappelier@enst-bretagne.fr>
+Docdir: %{prefix}/doc
+
+%description
+recmpeg is a small utility for video encoding.
+
+%prep
+rm -rf ${RPM_BUILD_ROOT}
+
+%setup -q
+
+%build
+# Needed for snapshot releases.
+if [ ! -f configure ]; then
+  CFLAGS="$RPM_OPT_FLAGS" ./autogen.sh --prefix=%prefix
+fi
+
+if [ "$SMP" != "" ]; then
+  (make "MAKE=make -k -j $SMP"; exit 0)
+  make
+else
+  make
+fi
+
+%install
+rm -rf $RPM_BUILD_ROOT
+
+make prefix=$RPM_BUILD_ROOT%{prefix} install
+
+%clean
+rm -rf $RPM_BUILD_ROOT
+
+%post
+/sbin/ldconfig
+
+%postun
+/sbin/ldconfig
+
+%files
+%defattr(-, root, root)
+%doc CHANGES COPYING README
+%{prefix}/lib/*
+%{prefix}/man/*
+
+%files devel
+%defattr(-, root, root)
+%doc CHANGES COPYING README
+%{prefix}/bin/@PACKAGE@-config
+%{prefix}/include/*
+%{prefix}/lib/*
+
+%changelog
+
