@@ -448,6 +448,8 @@ int main(int argc, char *argv[])
   FILE *bifile, *bsfile;
   int frame = 0;
   int number = 0;
+  // TEMP
+  int max_frame_size = 0;
 
   fc = fame_open();
 
@@ -500,12 +502,17 @@ int main(int argc, char *argv[])
       // TEMP
       //      printf("%d\n", length*8);
 	split_write(ofile, buffer, length);
+    // TEMP
+    if(length > max_frame_size)
+      max_frame_size = length;
     }
 
     fame_end_frame(fc, NULL);
 
     frame++;
   } while(!number || frame < number);
+
+  fprintf(stderr, "max frame size : %d    \n", max_frame_size);
 
   length = fame_close(fc);
   split_write(ofile, buffer, length);

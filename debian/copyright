@@ -1,0 +1,20 @@
+This package was debianized by Dmitry Baryshkov <lumag@qnc.ru> on
+Thu, 26 Dec 2002 21:35:25 +0300.
+
+It was downloaded from fame.sourceforge.net
+
+Upstream Maintainer:
+        Vivien Chappelier <vivien.chappelier@enst-bretagne.fr>
+
+For full list of Authors of this library, see AUTHORS file.
+
+
+Copyright:
+
+These scripts are free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation; either version 2, or (at your option) any
+later version.
+
+On Debian GNU/Linux systems, the complete text of the GNU General
+Public License can be found in `/usr/share/common-licenses/GPL'.
