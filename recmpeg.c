@@ -22,12 +22,116 @@
  */
 #include <stdio.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <string.h>
 #include <fame.h>
 
 #include <getopt.h>
 
+#ifndef WIN32
+#define O_BINARY 0
+#endif
+
 #define DEFAULT_BUFFER_SIZE 1024*1024
+#define CHUNK_SIZE 1024
+
+#ifdef USE_UDP
+
+#include <netinet/in.h>
+#include <netdb.h>
+#include <sys/socket.h>
+#include <arpa/inet.h>
+
+int is_address_multicast(unsigned long address)
+{
+  if((address & 255) >= 224 && (address & 255) <= 239) return(1);
+  return(0);
+}
+
+/*
+ * open UDP socket
+ */
+
+int udp_open(char * address, int port)
+{
+  int enable = 1L;
+  struct sockaddr_in stAddr;
+  struct sockaddr_in stLclAddr;
+  struct hostent * host;
+  int sock;
+  
+  stAddr.sin_family = AF_INET;
+  stAddr.sin_port = htons(port);
+  if((host = gethostbyname(address)) == NULL) return(0);
+  stAddr.sin_addr = *((struct in_addr *) host->h_addr_list[0]);
+
+  /* Create a UDP socket */
+  if((sock = socket(AF_INET, SOCK_DGRAM, 0)) < 0)
+        return(0);
+
+  /* Allow multiple instance of the client to share the same address and port */  if(setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (char *) &enable, sizeof(unsigned long int)) < 0) return(0);
+
+#ifdef USE_MULTICAST
+  /* If the address is multicast, register to the multicast group */
+  if(is_address_multicast(stAddr.sin_addr.s_addr))
+  {
+    struct ip_mreq stMreq;
+  
+    /* Bind the socket to port */
+    stLclAddr.sin_family      = AF_INET;
+    stLclAddr.sin_addr.s_addr = htonl(INADDR_ANY);
+    stLclAddr.sin_port        = stAddr.sin_port;
+    if(bind(sock, (struct sockaddr*) & stLclAddr, sizeof(stLclAddr)) < 0) return(0);
+
+    /* Register to a multicast address */
+    stMreq.imr_multiaddr.s_addr = stAddr.sin_addr.s_addr;
+    stMreq.imr_interface.s_addr = INADDR_ANY;
+    if(setsockopt(sock, IPPROTO_IP, IP_ADD_MEMBERSHIP, (char *) & stMreq, sizeof(stMreq)) < 0) return(0);
+  }
+  else
+#endif
+  {
+    /* Bind the socket to port */
+    stLclAddr.sin_family      = AF_INET;
+    stLclAddr.sin_addr.s_addr = htonl(INADDR_ANY);
+    stLclAddr.sin_port        = htons(0);
+    if(bind(sock, (struct sockaddr*) & stLclAddr, sizeof(stLclAddr)) < 0)
+        return(0);
+  }
+
+  connect(sock, (struct sockaddr*) & stAddr, sizeof(stAddr));
+
+  return(sock);
+}
+
+#endif
+
+/*
+ * write to output by packets of CHUNK_SIZE length
+ */
+
+int split_write(int fd, unsigned char *buffer, unsigned int size)
+{
+    fd_set set;
+    int r, w;
+
+    w = 0;
+    while(size > CHUNK_SIZE) {
+        r = write(fd, buffer, CHUNK_SIZE);
+	if(r < 0) return(r);
+	w += r;
+        size -= CHUNK_SIZE;
+        buffer += CHUNK_SIZE;
+      
+        FD_ZERO(&set);
+        FD_SET(fd, &set);
+        if(select(fd+1, NULL, &set, NULL, NULL) <= 0) break;
+    }
+    r = write(fd, buffer, size);
+    if(r < 0) return(r);
+    w += r;
+    return(w);
+}
 
 /*
  * parse command line
@@ -35,9 +139,9 @@
 int parse(int argc, char *argv[],
 	  fame_parameters_t *p,
 	  int *buffer_size,
-	  FILE **ofile,
-	  FILE **ifile,
-	  FILE **sfile)
+	  int *ofile,
+	  int *ifile,
+	  int *sfile)
 {
   int index = -1;
   int c;
@@ -50,7 +154,7 @@ int parse(int argc, char *argv[],
     {"buffer",1,0,'b'},  /* buffer size: in bytes, K for kilo, M for mega */
     {"alpha",1,0,'a'},   /* shape quality: percentage of shape accuracy */
     {"search",1,0,'s'},  /* search range: motion estimation range */
-    {"fps",1,0,'f'},     /* framerate: floating point number of frames/sec */
+    {"fps",1,0,'f'},     /* framerate: fractional number of frames/sec */
     {"refresh",1,0,'r'}, /* refresh: number of frames before a new sequence */
     {"options",1,0,'o'}, /* options: intra_only, lossless_shape */
     {"profile",1,0,'P'}, /* profile name: name of the profile to use */
@@ -122,9 +226,13 @@ int parse(int argc, char *argv[],
 	p->search_range = atoi(optarg);
       break;
 
-      /* framerate: floating point number of frames/sec */
+      /* framerate: fractional number of frames/sec */
       case 'f':
-	p->frame_rate = atof(optarg);
+	p->frame_rate_num = atoi(optarg);
+	if(strchr(optarg, '/') != NULL)
+	  p->frame_rate_den = atoi(strchr(optarg, '/') + 1);
+	else
+	  p->frame_rate_den = 1;
       break;
 
       /* refresh: number of frames before a new sequence */
@@ -154,8 +262,30 @@ int parse(int argc, char *argv[],
 
   /* output file */
   if(argc >= optind+1) {
-    *ofile = fopen(argv[optind+0], "wb");
-    if(*ofile == NULL) {
+#ifdef USE_UDP
+    if(!strncmp(argv[optind+0], "udp://", strlen("udp://")))
+    {
+      char * host;
+      int port;
+      int sock;
+      
+      port = 10000; /* default port */
+      host = argv[optind+0] + strlen("udp://");
+      if(strchr(host, ':') != NULL)
+      {
+	/* port is specified */
+	port = atoi(strchr(host, ':') + 1);
+	*strchr(host, ':') = 0;
+      }
+
+      /* open udp socket */
+      *ofile = udp_open(host, port);
+    } else
+#endif
+    {
+      *ofile = open(argv[optind+0], O_BINARY | O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    }
+    if(*ofile < 0) {
       char error[256];
       sprintf(error, "Error opening %s for writing", argv[optind+0]);
       perror(error);
@@ -165,8 +295,8 @@ int parse(int argc, char *argv[],
 
   /* input file */
   if(argc >= optind+2) {
-    *ifile = fopen(argv[optind+1], "rb");
-    if(*ifile == NULL) {
+    *ifile = open(argv[optind+1], O_BINARY | O_RDONLY);
+    if(*ifile < 0) {
       char error[256];
       sprintf(error, "Error opening %s for reading", argv[optind+1]);
       perror(error);
@@ -175,8 +305,8 @@ int parse(int argc, char *argv[],
   }
   /* shape file */
   if(argc >= optind+3) {
-    *sfile = fopen(argv[optind+2], "rb");
-    if(*sfile == NULL) {
+    *sfile = open(argv[optind+2], O_BINARY | O_RDONLY);
+    if(*sfile < 0) {
       char error[256];
       sprintf(error, "Error opening %s for reading", argv[optind+2]);
       perror(error);
@@ -211,7 +341,7 @@ void usage(char const *name)
 	  "search range: motion estimation range");
   fprintf(stderr, "\t%s\t%s\n",
 	  "-f --fps",
-	  "framerate: floating point number of frames/sec");
+	  "framerate: fractional number of frames/sec");
   fprintf(stderr, "\t%s\t%s\n",
 	  "-r --refresh",
 	  "number of frames before a new sequence");
@@ -237,7 +367,7 @@ int main(int argc, char *argv[])
   unsigned char *shape;
   int width, height;
   int length, size;
-  FILE * ifile, * ofile, * sfile;
+  int ifile, ofile, sfile;
   int frame = 0;
 
   /* default to CIF */
@@ -245,9 +375,9 @@ int main(int argc, char *argv[])
   fp.height = 288;
 
   /* default files */
-  ifile = stdin;
-  ofile = stdout;
-  sfile = NULL;
+  ifile = 0;
+  ofile = 1;
+  sfile = 0;
 
   /* default buffer size */
   size = DEFAULT_BUFFER_SIZE;
@@ -268,29 +398,29 @@ int main(int argc, char *argv[])
   fc = fame_open(&fp, buffer, size);
 
   do {
-    if(fread(yuv.y, fp.width*fp.height, 1, ifile) <= 0) break;
-    if(fread(yuv.u, fp.width*fp.height/4, 1, ifile) <= 0) break;
-    if(fread(yuv.v, fp.width*fp.height/4, 1, ifile) <= 0) break;
+    if(read(ifile, yuv.y, fp.width*fp.height) <= 0) break;
+    if(read(ifile, yuv.u, fp.width*fp.height/4) <= 0) break;
+    if(read(ifile, yuv.v, fp.width*fp.height/4) <= 0) break;
     if(sfile) {
-      if(fread(shape, fp.width*fp.height, 1, sfile) <= 0) break;
+      if(read(sfile, shape, fp.width*fp.height) <= 0) break;
       length = fame_encode_frame(fc, &yuv, shape);
     } else
       length = fame_encode_frame(fc, &yuv, NULL);
 
-    if(fwrite(buffer, length, 1, ofile) <= 0) break;
+    split_write(ofile, buffer, length);
     frame++;
 
   } while(1);
 
   length = fame_close(fc);
-  fwrite(buffer, length, 1, ofile);
+  split_write(ofile, buffer, length);
 
   free(yuv.y);
   free(buffer);
   
-  if(ifile != stdin) fclose(ifile);
-  if(ofile != stdout) fclose(ofile);
-  if(sfile != NULL) fclose(sfile);
+  if(ifile != 0) close(ifile);
+  if(ofile != 1) close(ofile);
+  if(sfile != 0) close(sfile);
 
   fprintf(stderr, "encoded %d frames\n", frame);
 

@@ -109,7 +109,7 @@ missing mkinstalldirs recmpeg.spec.in
 
 DISTFILES = $(DIST_COMMON) $(SOURCES) $(HEADERS) $(TEXINFOS) $(EXTRA_DIST)
 
-TAR = tar
+TAR = gtar
 GZIP_ENV = --best
 DEP_FILES =  .deps/recmpeg.P
 SOURCES = $(recmpeg_SOURCES)
