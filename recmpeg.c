@@ -25,9 +25,7 @@
 #include <string.h>
 #include <fame.h>
 
-#ifdef _GNU_SOURCE
 #include <getopt.h>
-#endif
 
 #define DEFAULT_BUFFER_SIZE 1024*1024
 
