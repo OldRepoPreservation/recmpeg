@@ -459,6 +459,8 @@ int main(int argc, char *argv[])
   if(parse(argc, argv, fc, &fp, &number, &size, &ofile, &ifile, &sfile))
     usage(argv[0]);
 
+  fp.slices_per_frame = 1;
+
   yuv.y = (unsigned char *) malloc(fp.width*fp.height*12/8);
   yuv.u = yuv.y + fp.width*fp.height;
   yuv.v = yuv.u + fp.width*fp.height/4;
@@ -477,12 +479,16 @@ int main(int argc, char *argv[])
     if(fread(yuv.v, fp.width*fp.height/4, 1, bifile) <= 0) break;
     if(sfile) {
       if(fread(shape, fp.width*fp.height, 1, bsfile) <= 0) break;
-      length = fame_encode_frame(fc, &yuv, shape);
+      fame_start_frame(fc, &yuv, shape);
     } else
-      length = fame_encode_frame(fc, &yuv, NULL);
+      fame_start_frame(fc, &yuv, NULL);
 
     /* TODO: would buffered output help? */
-    split_write(ofile, buffer, length);
+    while(length = fame_encode_slice(fc))
+      split_write(ofile, buffer, length);
+
+    fame_end_frame(fc, NULL);
+
     frame++;
   } while(!number || frame < number);
 
