@@ -38,6 +38,7 @@ dnl Check for tools
 AC_PROG_MAKE_SET
 AC_PROG_CC
 AC_PROG_INSTALL
+AC_CHECK_HEADER(getopt.h, CFLAGS='$CFLAGS -DHAS_GETOPT_H');
 
 dnl The alpha architecture needs special flags for binary portability
 case "$target" in

@@ -26,7 +26,9 @@
 #include <string.h>
 #include <fame.h>
 
+#ifdef HAS_GETOPT_H
 #include <getopt.h>
+#endif
 
 #ifndef WIN32
 #define O_BINARY 0
