@@ -132,7 +132,7 @@ AC_ARG_ENABLE(libfametest, [  --disable-libfametest       Do not try to compile 
   fi
 
   AC_PATH_PROG(LIBFAME_CONFIG, libfame-config, no)
-  min_libfame_version=ifelse([$1], , 0.8.9, $1)
+  min_libfame_version=ifelse([$1], , 0.8.10, $1)
   AC_MSG_CHECKING(for libfame - version >= $min_libfame_version)
   no_libfame=""
   if test "$LIBFAME_CONFIG" = "no" ; then

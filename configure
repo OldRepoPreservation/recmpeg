@@ -1421,7 +1421,7 @@ else
   echo "$ac_t""no" 1>&6
 fi
 
-  min_libfame_version=0.8.9
+  min_libfame_version=0.8.10
   echo $ac_n "checking for libfame - version >= $min_libfame_version""... $ac_c" 1>&6
 echo "configure:1427: checking for libfame - version >= $min_libfame_version" >&5
   no_libfame=""

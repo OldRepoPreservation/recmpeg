@@ -141,6 +141,7 @@ int split_write(int fd, unsigned char *buffer, unsigned int size)
 int parse(int argc, char *argv[],
 	  fame_context_t *fc,
 	  fame_parameters_t *p,
+	  int *number,
 	  int *buffer_size,
 	  int *ofile,
 	  int *ifile,
@@ -151,6 +152,7 @@ int parse(int argc, char *argv[],
   /* options */
 #ifdef _GNU_SOURCE
   const struct option longopts[]={
+    {"number",1,0,'n'},  /* number of pictures to code: number or 0 (all) */
     {"picture",1,0,'p'}, /* picture size: widthxheight or CIF,SIF,QCIF */
     {"coding",1,0,'c'},  /* coding sequence: for example "IBBPBBPBB"   */
     {"quality",1,0,'q'}, /* quality: percentage of video quality */
@@ -168,7 +170,7 @@ int parse(int argc, char *argv[],
     {0,0,0,0}
   };
 #endif
-  const char * shortopts = "p:c:q:b:B:a:s:f:r:o:P:M:vh";
+  const char * shortopts = "n:p:c:q:b:B:a:s:f:r:o:P:M:vh";
 
 #ifdef _GNU_SOURCE
   while((c = getopt_long(argc,argv,shortopts,longopts,&index)) != -1)
@@ -178,6 +180,10 @@ int parse(int argc, char *argv[],
   {
     switch(c) 
     {
+      case 'n':
+	*number = atoi(optarg);
+      break;
+
       case 'p':
 	/* picture size: widthxheight or CIF,SIF,QCIF,QSIF */
 	if(!strcmp("CIF", optarg)) {
@@ -373,6 +379,9 @@ void usage(char const *name)
   fprintf(stderr, "usage: %s options [output [input [mask]]]\n", name);
   fprintf(stderr, "options are\n");
   fprintf(stderr, "\t%s\t%s\n",
+	  "-n --number",
+	  "number of pictures to code: number or 0 (all)");
+  fprintf(stderr, "\t%s\t%s\n",
 	  "-p --picture",
 	  "picture size: widthxheight or CIF,SIF,QCIF");
   fprintf(stderr, "\t%s\t%s\n",
@@ -427,6 +436,7 @@ int main(int argc, char *argv[])
   int ifile, ofile, sfile;
   FILE *bifile, *bsfile;
   int frame = 0;
+  int number = 0;
 
   fc = fame_open();
 
@@ -446,7 +456,7 @@ int main(int argc, char *argv[])
   fp.verbose = 0;
 
   /* parse command line */
-  if(parse(argc, argv, fc, &fp, &size, &ofile, &ifile, &sfile))
+  if(parse(argc, argv, fc, &fp, &number, &size, &ofile, &ifile, &sfile))
     usage(argv[0]);
 
   yuv.y = (unsigned char *) malloc(fp.width*fp.height*12/8);
@@ -474,8 +484,7 @@ int main(int argc, char *argv[])
     /* TODO: would buffered output help? */
     split_write(ofile, buffer, length);
     frame++;
-
-  } while(1);
+  } while(!number || frame < number);
 
   length = fame_close(fc);
   split_write(ofile, buffer, length);
