@@ -46,6 +46,9 @@ case "$target" in
             CFLAGS="$CFLAGS -mcpu=ev4 -Wa,-mall"
         fi
         ;;
+    *-*-solaris*)
+	LIBS="$LIBS -lsocket -lnsl"
+	;;
     *-*-cygwin* | *-*-mingw32*)
         if test "$build" != "$target"; then # cross-compiling
             ac_default_prefix=/usr/local/cross-tools/i386-mingw32msvc
