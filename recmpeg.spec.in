@@ -8,7 +8,7 @@ Name:      recmpeg
 Version:   %ver
 Release:   %rel
 Copyright: GPL
-Group:     System Environment/Utilities
+Group:     Applications/Graphics
 Source0:   @PACKAGE@-%{PACKAGE_VERSION}.tar.gz
 URL:       http://fame.sourceforge.net
 BuildRoot: /tmp/@PACKAGE@-%{PACKAGE_VERSION}-root
@@ -27,6 +27,8 @@ rm -rf ${RPM_BUILD_ROOT}
 # Needed for snapshot releases.
 if [ ! -f configure ]; then
   CFLAGS="$RPM_OPT_FLAGS" ./autogen.sh --prefix=%prefix
+else
+  CFLAGS="$RPM_OPT_FLAGS" ./configure --prefix=%prefix
 fi
 
 if [ "$SMP" != "" ]; then
@@ -53,15 +55,7 @@ rm -rf $RPM_BUILD_ROOT
 %files
 %defattr(-, root, root)
 %doc CHANGES COPYING README
-%{prefix}/lib/*
-%{prefix}/man/*
-
-%files devel
-%defattr(-, root, root)
-%doc CHANGES COPYING README
-%{prefix}/bin/@PACKAGE@-config
-%{prefix}/include/*
-%{prefix}/lib/*
-
+%{_bindir}/recmpeg
+%{prefix}/man/man1/*
 %changelog
 
